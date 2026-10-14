@@ -1,0 +1,15 @@
+# kubectl apply -k sandbox/
+# NetworkPolicy is listed first so it exists before the sandbox pod starts.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: default
+resources:
+  - networkpolicy.yaml
+  - sandbox.yaml
+configMapGenerator:
+  - name: kata-demo-executor
+    files:
+      - executor.py
+generatorOptions:
+  # Sandbox is a CRD, so kustomize can't rewrite a hashed ConfigMap name into it.
+  disableNameSuffixHash: true

@@ -1,0 +1,49 @@
+# Keep metadata in sync with env.sh (eksctl does no env substitution).
+#   eksctl create cluster   -f cluster.yaml --without-nodegroup
+#   eksctl create nodegroup -f cluster.yaml --include=system &
+#   eksctl create nodegroup -f cluster.yaml --include=kata-metal & # billing ($4+/h) starts here
+#   wait
+# Both nodegroups can be created in parallel (~5 min each, tested).
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: kata-sandbox-demo
+  region: eu-central-1
+  version: "1.36"
+
+# eksctl 0.230 warns that Auto Mode becomes the default soon. This demo needs
+# managed nodegroups with a custom taint and host-level kata-deploy, so pin it off.
+autoModeConfig:
+  enabled: false
+
+# VPC CNI network policy is off by default on EKS; needed for sandbox/networkpolicy.yaml.
+addons:
+  - name: vpc-cni
+    version: latest
+    configurationValues: |-
+      enableNetworkPolicy: "true"
+
+managedNodeGroups:
+  # Untainted: CoreDNS, agent-sandbox controller and router run here.
+  - name: system
+    instanceType: t3.large
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+
+  # Bare metal for /dev/kvm. AL2023, not Bottlerocket (kata-deploy writes to the host).
+  - name: kata-metal
+    instanceType: c5.metal
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 0
+    maxSize: 1
+    volumeSize: 100
+    labels:
+      workload: sandbox
+      kata-host: "true"
+    taints:
+      - key: sandbox
+        value: "true"
+        effect: NoSchedule

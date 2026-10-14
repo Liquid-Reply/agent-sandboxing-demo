@@ -1,0 +1,6 @@
+# runsc flags for every gVisor pod on the node (copied to /etc/containerd/runsc.toml).
+[runsc_config]
+  # Honour setuid bits so the agent can `sudo apt-get`. Off by default in runsc.
+  # The agent becomes root inside the sandbox only; the gVisor kernel still sits
+  # between it and the node.
+  allow-suid = "true"

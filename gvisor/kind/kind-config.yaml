@@ -1,0 +1,22 @@
+# Single-node kind cluster with a "runsc" (gVisor) runtime handler in containerd.
+# setup.sh copies the runsc binaries and runsc.toml into the node; containerd
+# only needs them when the first gVisor pod starts.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gvisor-demo
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+      runtime_type = "io.containerd.runsc.v1"
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc.options]
+      TypeUrl = "io.containerd.runsc.v1.options"
+      ConfigPath = "/etc/containerd/runsc.toml"
+nodes:
+  - role: control-plane
+    # Sandbox router (NodePort 30080) at http://localhost:8080. kubectl
+    # port-forward to a gVisor pod doesn't work: it dials 127.0.0.1 in the pod's
+    # host-side netns, but loopback lives inside gVisor's own network stack.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        listenAddress: 127.0.0.1

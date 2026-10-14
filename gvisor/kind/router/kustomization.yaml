@@ -1,0 +1,33 @@
+# Sandbox router v1.0.3: the one way in, on http://localhost:8080 (NodePort
+# 30080 + kind extraPortMappings). Routes by X-Sandbox-* headers, or for the
+# browser by path: /router/<namespace>/<sandbox>/<port>/...
+# Upstream default --authz-mode=allow-all (unauthenticated): fine for a local demo only.
+#   kubectl apply -k router/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/serviceaccount.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/rbac.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/deployment.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/service.yaml
+images:
+  - name: registry.k8s.io/agent-sandbox/sandbox-router-go
+    newTag: v1.0.3
+patches:
+  - target: {kind: Deployment, name: sandbox-router}
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      # Browsers can't put custom headers on a WebSocket, so code-server needs path routing.
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --path-routing-prefix=/router
+  - target: {kind: Service, name: sandbox-router-svc}
+    patch: |-
+      - op: replace
+        path: /spec/type
+        value: NodePort
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080

@@ -1,0 +1,67 @@
+# The agent's workspace: VS Code (code-server) + Claude Code in a gVisor pod.
+# Based on agent-sandbox's examples/vscode-sandbox (name, port 13337, gVisor
+# overlay), with a prebuilt image instead of envbuilder and Claude Code instead
+# of Gemini CLI. Only $HOME (the PVC) survives suspend/resume.
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: sandbox-example
+  namespace: default
+spec:
+  service: true   # headless Service with the same name; the router resolves it
+  volumeClaimTemplates:
+    - metadata:
+        name: home
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+  podTemplate:
+    metadata:
+      labels:
+        sandbox: sandbox-example
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false   # no Kubernetes credentials
+      enableServiceLinks: false             # no *_SERVICE_HOST env vars about the cluster
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: devcontainer-main
+          image: claude-sandbox:dev
+          imagePullPolicy: Never              # loaded with `kind load docker-image`
+          env:
+            # Model access only via the in-cluster LiteLLM, with LiteLLM's
+            # local key. The provider key never enters the sandbox.
+            - name: ANTHROPIC_BASE_URL
+              value: http://litellm.litellm.svc.cluster.local:4000
+            - name: ANTHROPIC_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: sandbox-model-key
+                  key: key
+            - name: ANTHROPIC_MODEL
+              value: claude-sonnet-5-5        # LiteLLM model name, see litellm.yaml
+            - name: ANTHROPIC_DEFAULT_HAIKU_MODEL
+              value: claude-sonnet-5-5        # LiteLLM serves only this one
+          ports:
+            - name: vscode
+              containerPort: 13337
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 13337
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+          volumeMounts:
+            - name: home
+              mountPath: /home/coder

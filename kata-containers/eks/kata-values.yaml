@@ -1,0 +1,24 @@
+# kata-deploy 4.2.0 values. Rendered result: DaemonSet on kata-host=true nodes,
+# only the dragonball shim (runtime-rs with its built-in VMM, the upstream-recommended
+# mode), RuntimeClass kata-dragonball with overhead 250m/130Mi and scheduling.nodeSelector
+#   katacontainers.io/kata-runtime: "true"
+#   kata-deploy.katacontainers.io/default: "true"
+# Both RuntimeClass labels are set by kata-deploy itself, so no explicit
+# runtimeClass.nodeSelector is needed.
+
+nodeSelector:
+  kata-host: "true"          # DaemonSet only on metal. Do NOT use katacontainers.io/kata-runtime here
+tolerations:
+  - key: sandbox
+    operator: Equal
+    value: "true"
+    effect: NoSchedule
+shims:
+  disableAll: true
+  dragonball:
+    enabled: true
+# Chart default is qemu-runtime-rs; with disableAll it must point at an enabled
+# shim, otherwise kata-deploy exits: "DEFAULT_SHIM ... must be one of the configured SHIMS".
+# `helm template` does NOT catch this, it only fails when the DaemonSet pod starts.
+defaultShim:
+  amd64: dragonball

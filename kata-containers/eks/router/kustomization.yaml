@@ -1,0 +1,13 @@
+# Sandbox router v1.0.3, image pinned (upstream deployment.yaml uses :latest).
+#   kubectl apply -k router/
+# Upstream default: --authz-mode=allow-all (unauthenticated) - fine for the demo only.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/serviceaccount.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/rbac.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/deployment.yaml
+  - https://raw.githubusercontent.com/kubernetes-sigs/agent-sandbox/v1.0.3/sandbox-router/deploy/service.yaml
+images:
+  - name: registry.k8s.io/agent-sandbox/sandbox-router-go
+    newTag: v1.0.3

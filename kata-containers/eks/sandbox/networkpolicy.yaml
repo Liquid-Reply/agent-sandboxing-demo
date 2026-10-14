@@ -1,0 +1,29 @@
+# Egress lockdown for the sandbox. Requires VPC CNI network policy
+# (enabled via the vpc-cni addon in cluster.yaml).
+#
+# - Egress: nothing. No internet, no DNS, no cluster services, no IMDS.
+# - Ingress: only the sandbox router, only on the executor port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kata-demo-sandbox-lockdown
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app: kata-demo-sandbox
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: agent-sandbox-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: sandbox-router
+      ports:
+        - protocol: TCP
+          port: 8888
+  egress: []

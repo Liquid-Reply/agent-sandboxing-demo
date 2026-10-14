@@ -1,0 +1,3 @@
+__pycache__/
+*.pyc
+kata-containers/eks/plan.md

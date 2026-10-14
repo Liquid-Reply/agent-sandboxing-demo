@@ -1,0 +1,82 @@
+# In-cluster LiteLLM: the only way the sandbox reaches a model.
+# It holds the upstream (Liquid LiteLLM) key; the sandbox only gets this
+# proxy's master key (Secret sandbox-model-key, created by setup.sh). That key
+# works only in-cluster, but it is the proxy's admin key, not a scoped one.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: litellm
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: litellm
+data:
+  config.yaml: |
+    model_list:
+      - model_name: claude-sonnet-5-5      # the model the sandbox uses
+        litellm_params:
+          model: UPSTREAM_MODEL            # replaced by setup.sh from env.sh
+          api_base: os.environ/UPSTREAM_API_BASE
+          api_key: os.environ/UPSTREAM_API_KEY
+      # Claude Code falls back to this model when Sonnet 5.5's safeguards flag a request.
+      - model_name: claude-sonnet-5
+        litellm_params:
+          model: UPSTREAM_FALLBACK_MODEL   # replaced by setup.sh from env.sh
+          api_base: os.environ/UPSTREAM_API_BASE
+          api_key: os.environ/UPSTREAM_API_KEY
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+  namespace: litellm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: litellm
+  template:
+    metadata:
+      labels:
+        app: litellm
+    spec:
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm:v1.102.1
+          args: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
+          env:
+            - name: LITELLM_LOG
+              value: INFO          # one log line per model call, for the demo
+          envFrom:
+            - secretRef:
+                name: litellm-keys   # UPSTREAM_API_BASE, UPSTREAM_API_KEY, LITELLM_MASTER_KEY
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: 4000
+            periodSeconds: 5
+          volumeMounts:
+            - name: config
+              mountPath: /etc/litellm
+      volumes:
+        - name: config
+          configMap:
+            name: litellm-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm
+  namespace: litellm
+spec:
+  selector:
+    app: litellm
+  ports:
+    - port: 4000
+      targetPort: 4000
