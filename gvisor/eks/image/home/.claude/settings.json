@@ -1,0 +1,10 @@
+{
+  "skipDangerousModePermissionPrompt": true,
+  "hooks": {
+    "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],
+    "PreToolUse": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],
+    "PostToolUse": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],
+    "PostToolUseFailure": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],
+    "Stop": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}]
+  }
+}

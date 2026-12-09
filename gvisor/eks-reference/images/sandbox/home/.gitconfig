@@ -1,0 +1,5 @@
+[user]
+	name = Sandbox Agent
+	email = agent@sandbox.invalid
+[init]
+	defaultBranch = main

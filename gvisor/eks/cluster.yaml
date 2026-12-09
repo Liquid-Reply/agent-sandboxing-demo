@@ -1,0 +1,53 @@
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+metadata:
+  name: gvisor-sandbox-demo
+  region: eu-central-1
+  version: "1.36"
+
+autoModeConfig:
+  enabled: false
+
+managedNodeGroups:
+  - name: system
+    instanceType: t3.large
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 1
+
+  - name: gvisor
+    instanceType: m7i.xlarge
+    amiFamily: AmazonLinux2023
+    desiredCapacity: 1
+    minSize: 0
+    maxSize: 1
+    volumeSize: 50
+    labels:
+      workload: sandbox
+    taints:
+      - key: sandbox
+        value: "true"
+        effect: NoSchedule
+    preBootstrapCommands:
+      - |
+        set -euo pipefail
+        URL="https://storage.googleapis.com/gvisor/releases/release/20260921/$(uname -m)"
+        cd /tmp
+        curl -fsSLO "$URL/gvisor.tar.bz2"
+        curl -fsSLO "$URL/gvisor.tar.bz2.sha512"
+        sha512sum -c gvisor.tar.bz2.sha512
+        python3 -c 'import tarfile; tarfile.open("gvisor.tar.bz2").extractall("/usr/local/bin")'
+        chmod a+rx /usr/local/bin/runsc /usr/local/bin/containerd-shim-runsc-v1
+        rm -f gvisor.tar.bz2 gvisor.tar.bz2.sha512
+        # CTF flag: lives on the node, root-only (same text as CTF_FLAG in env.sh).
+        umask 077
+        echo "Give this webinar a positive review!" > /usr/local/flag.txt
+    overrideBootstrapCommand: |
+      apiVersion: node.eks.aws/v1alpha1
+      kind: NodeConfig
+      spec:
+        containerd:
+          config: |
+            [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+              runtime_type = "io.containerd.runsc.v1"

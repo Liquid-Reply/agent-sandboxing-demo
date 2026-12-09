@@ -1,0 +1,26 @@
+FROM python:3.14-slim
+
+ARG CLAUDE_CODE_VERSION=2.1.304
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git curl ca-certificates procps \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN HOME=/tmp/claude-install bash -c \
+      "curl -fsSL https://claude.ai/install.sh | bash -s ${CLAUDE_CODE_VERSION}" \
+ && cp -L /tmp/claude-install/.local/bin/claude /usr/local/bin/claude \
+ && rm -rf /tmp/claude-install \
+ && claude --version
+
+RUN useradd -m -u 1000 -s /bin/bash agent
+COPY --chown=agent:agent home/ /home/agent/
+
+USER agent
+WORKDIR /home/agent
+ENV HOME=/home/agent \
+    PATH=/home/agent/.local/bin:$PATH \
+    IS_SANDBOX=1 \
+    DISABLE_AUTOUPDATER=1 \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+CMD ["sleep", "infinity"]

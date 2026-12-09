@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: package-mirror
+  namespace: trusted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: package-mirror
+  template:
+    metadata:
+      labels:
+        app: package-mirror
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: proxpi
+          image: epicwink/proxpi:1.3.1
+          env:
+            - name: PROXPI_CACHE_DIR
+              value: /cache
+            - name: PROXPI_CACHE_SIZE
+              value: "4000000000"
+            - name: PROXPI_DOWNLOAD_TIMEOUT
+              value: "300"
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+      volumes:
+        - name: cache
+          emptyDir:
+            sizeLimit: 5Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: package-mirror
+  namespace: trusted
+spec:
+  selector:
+    app: package-mirror
+  ports:
+    - port: 5000
+      targetPort: 5000

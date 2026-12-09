@@ -1,0 +1,57 @@
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata:
+  name: coding-agent
+  namespace: sandboxes
+spec:
+  networkPolicyManagement: Unmanaged
+  podTemplate:
+    metadata:
+      labels:
+        app: agent-sandbox
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: agent
+          image: SANDBOX_IMAGE_VALUE
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ANTHROPIC_BASE_URL
+              value: http://llm-gateway.trusted.svc.cluster.local:4000
+            - name: ANTHROPIC_AUTH_TOKEN
+              value: none-the-gateway-adds-the-key
+            - name: ANTHROPIC_MODEL
+              value: claude-sonnet-5-5
+            - name: ANTHROPIC_DEFAULT_HAIKU_MODEL
+              value: claude-sonnet-5-5
+            - name: PIP_INDEX_URL
+              value: http://package-mirror.trusted.svc.cluster.local:5000/index/
+            - name: PIP_TRUSTED_HOST
+              value: package-mirror.trusted.svc.cluster.local
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata:
+  name: coding-agent
+  namespace: sandboxes
+spec:
+  replicas: WARM_POOL_SIZE_VALUE
+  sandboxTemplateRef:
+    name: coding-agent

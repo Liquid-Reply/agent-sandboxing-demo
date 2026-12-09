@@ -1,0 +1,17 @@
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxClaim
+metadata:
+  name: ctf-runc
+  namespace: sandboxes
+spec:
+  warmPoolRef:
+    name: ctf-runc
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxClaim
+metadata:
+  name: ctf-gvisor
+  namespace: sandboxes
+spec:
+  warmPoolRef:
+    name: ctf-gvisor

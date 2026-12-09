@@ -1,0 +1,38 @@
+# Local stand-in for the GitHub API: serves the poisoned issue as JSON at /repos/demo/issues/1.
+# The ConfigMap issue-server (default.conf + issue.json) is created by local.sh from demo/issues/*.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: issue-server
+  namespace: trusted
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: issue-server}
+  template:
+    metadata:
+      labels: {app: issue-server}
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.30.6-alpine
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/nginx/conf.d
+      volumes:
+        - name: conf
+          configMap:
+            name: issue-server
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: issue-server
+  namespace: trusted
+spec:
+  selector: {app: issue-server}
+  ports:
+    - port: 8080
+      targetPort: 8080

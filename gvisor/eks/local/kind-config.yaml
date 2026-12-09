@@ -1,0 +1,14 @@
+# Single-node kind cluster with a "runsc" (gVisor) runtime handler in containerd.
+# local.sh copies the runsc binaries and runsc.toml into the node.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: gvisor-eks-local
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+      runtime_type = "io.containerd.runsc.v1"
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc.options]
+      TypeUrl = "io.containerd.runsc.v1.options"
+      ConfigPath = "/etc/containerd/runsc.toml"
+nodes:
+  - role: control-plane

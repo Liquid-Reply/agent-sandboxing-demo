@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: trusted
+data:
+  config.yaml: |
+    model_list:
+      - model_name: claude-sonnet-5-5
+        litellm_params:
+          model: UPSTREAM_MODEL
+          api_base: os.environ/UPSTREAM_API_BASE
+          api_key: os.environ/UPSTREAM_API_KEY
+      - model_name: claude-sonnet-5
+        litellm_params:
+          model: UPSTREAM_FALLBACK_MODEL
+          api_base: os.environ/UPSTREAM_API_BASE
+          api_key: os.environ/UPSTREAM_API_KEY
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: litellm
+  namespace: trusted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: litellm
+  template:
+    metadata:
+      labels:
+        app: litellm
+    spec:
+      containers:
+        - name: litellm
+          image: ghcr.io/berriai/litellm:v1.102.1
+          args: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
+          env:
+            - name: LITELLM_LOG
+              value: INFO
+          envFrom:
+            - secretRef:
+                name: litellm-keys
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            httpGet:
+              path: /health/readiness
+              port: 4000
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 768Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/litellm
+      volumes:
+        - name: config
+          configMap:
+            name: litellm-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: litellm
+  namespace: trusted
+spec:
+  selector:
+    app: litellm
+  ports:
+    - port: 4000
+      targetPort: 4000
