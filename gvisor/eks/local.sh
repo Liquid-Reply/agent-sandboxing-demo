@@ -13,7 +13,7 @@ IMAGE="claude-sandbox-eks:local"
 step() { printf '\n==> %s\n' "$*"; }
 render() {
   sed -e "s|UPSTREAM_FALLBACK_MODEL|$UPSTREAM_FALLBACK_MODEL|" -e "s|UPSTREAM_MODEL|$UPSTREAM_MODEL|" \
-      -e "s|IMAGE_VALUE|$IMAGE|" -e "s|WARM_POOL_SIZE_VALUE|$WARM_POOL_SIZE|" "$1"
+      -e "s|IMAGE_VALUE|$IMAGE|" -e "s|MODEL_CONTEXT_TOKENS_VALUE|$MODEL_CONTEXT_TOKENS|" -e "s|WARM_POOL_SIZE_VALUE|$WARM_POOL_SIZE|" "$1"
 }
 
 case "${1:-}" in

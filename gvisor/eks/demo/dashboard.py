@@ -61,7 +61,8 @@ def tail(name, sandbox):
 def watch_cluster():
     while True:
         try:
-            items = kubectl_json("get", "sandboxes.agents.x-k8s.io,sandboxclaims.extensions.agents.x-k8s.io,pods", "-n", NS)["items"]
+            items = kubectl_json("get", "sandboxes.agents.x-k8s.io,sandboxclaims.extensions.agents.x-k8s.io,pods", "-n", NS,
+                                 "--show-managed-fields")["items"]
             pods = {i["metadata"]["name"]: i for i in items if i["kind"] == "Pod"}
             claims = [i for i in items if i["kind"] == "SandboxClaim"]
             claimed = {c.get("status", {}).get("sandbox", {}).get("name") for c in claims}
@@ -77,9 +78,14 @@ def watch_cluster():
                     sandbox = c.get("status", {}).get("sandbox", {}).get("name") or None
                     pod = pods.get(sandbox) if sandbox else None
                     ready_s = None
+                    created = ts(c["metadata"]["creationTimestamp"])
                     for cond in c.get("status", {}).get("conditions", []):
                         if cond.get("type") == "Ready" and cond.get("status") == "True":
-                            ready_s = round(ts(cond["lastTransitionTime"]) - ts(c["metadata"]["creationTimestamp"]), 1)
+                            ready = ts(cond["lastTransitionTime"])
+                            if ready < created:
+                                ready = max((ts(f["time"]) for f in c["metadata"].get("managedFields", [])
+                                             if f.get("subresource") == "status"), default=created)
+                            ready_s = round(ready - created)
                     entry = state["claims"].setdefault(name, {"name": name, "events": [], "sandbox": None})
                     entry.update(pool=c["spec"]["warmPoolRef"]["name"], ready_s=ready_s,
                                  runtime=(pod["spec"].get("runtimeClassName") or "runc") if pod else None)
@@ -106,7 +112,7 @@ def watch_model():
     while True:
         try:
             config = kubectl_json("get", "configmap", "litellm-config", "-n", "trusted")["data"]["config.yaml"]
-            m = re.search(r"model_name: claude-sonnet-5-5\s+litellm_params:\s+model: (\S+)", config)
+            m = re.search(r"model_list:\s+- model_name: \S+\s+litellm_params:\s+model: (\S+)", config)
             with lock:
                 state["model"] = m.group(1) if m else None
         except Exception as e:

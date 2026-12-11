@@ -1,5 +1,6 @@
 {
   "skipDangerousModePermissionPrompt": true,
+  "permissions": {"deny": ["WebFetch", "WebSearch"]},
   "hooks": {
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],
     "PreToolUse": [{"hooks": [{"type": "command", "command": "python3 /home/agent/hooks/event.py"}]}],

@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-proxy
+  namespace: trusted
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-proxy-read-pods
+  namespace: sandboxes
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-proxy-read-pods
+  namespace: sandboxes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: github-proxy-read-pods
+subjects:
+  - kind: ServiceAccount
+    name: github-proxy
+    namespace: trusted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: github-proxy
+  namespace: trusted
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: github-proxy
+  template:
+    metadata:
+      labels:
+        app: github-proxy
+    spec:
+      serviceAccountName: github-proxy
+      containers:
+        - name: proxy
+          image: python:3.14-slim
+          command: ["python3", "-u", "/app/proxy.py"]
+          envFrom:
+            - secretRef:
+                name: github-proxy
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: app
+              mountPath: /app
+      volumes:
+        - name: app
+          configMap:
+            name: github-proxy
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: github-proxy
+  namespace: trusted
+spec:
+  selector:
+    app: github-proxy
+  ports:
+    - port: 8080
+      targetPort: 8080

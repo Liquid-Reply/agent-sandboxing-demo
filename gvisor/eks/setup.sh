@@ -5,6 +5,7 @@ source env.sh
 if [ -f .env ]; then set -a; source .env; set +a; fi
 : "${UPSTREAM_API_KEY:?put UPSTREAM_API_KEY=sk-... into $(pwd)/.env}"
 : "${UPSTREAM_API_BASE:?put UPSTREAM_API_BASE=https://... into $(pwd)/.env}"
+: "${GITHUB_PROXY_TOKEN:?put GITHUB_PROXY_TOKEN=github_pat_... (fine-grained, only GITHUB_REPO) into $(pwd)/.env}"
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -12,6 +13,7 @@ render() {
   sed -e "s|UPSTREAM_FALLBACK_MODEL|$UPSTREAM_FALLBACK_MODEL|" \
       -e "s|UPSTREAM_MODEL|$UPSTREAM_MODEL|" \
       -e "s|IMAGE_VALUE|${IMAGE:-}|" \
+      -e "s|MODEL_CONTEXT_TOKENS_VALUE|$MODEL_CONTEXT_TOKENS|" \
       -e "s|WARM_POOL_SIZE_VALUE|$WARM_POOL_SIZE|" "$1"
 }
 
@@ -66,6 +68,14 @@ step "Trusted side: LiteLLM"
 render manifests/litellm.yaml | kubectl apply -f -
 kubectl -n trusted rollout restart deploy/litellm >/dev/null
 kubectl -n trusted rollout status deploy/litellm --timeout=5m
+
+step "Trusted side: GitHub proxy (holds the GitHub token, allows only $GITHUB_REPO)"
+kubectl -n trusted create secret generic github-proxy --dry-run=client -o yaml \
+  --from-literal=GITHUB_REPO="$GITHUB_REPO" --from-literal=GITHUB_TOKEN="$GITHUB_PROXY_TOKEN" | kubectl apply -f - >/dev/null
+kubectl -n trusted create configmap github-proxy --from-file=github-proxy/proxy.py --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+kubectl apply -f manifests/github-proxy.yaml
+kubectl -n trusted rollout restart deploy/github-proxy >/dev/null
+kubectl -n trusted rollout status deploy/github-proxy --timeout=3m
 
 step "Sandboxes: template, warm pool of $WARM_POOL_SIZE, CTF pair"
 render manifests/sandbox-pool.yaml | kubectl apply -f -

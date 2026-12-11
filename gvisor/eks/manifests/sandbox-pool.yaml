@@ -30,9 +30,11 @@ spec:
                   name: sandbox-model-key
                   key: key
             - name: ANTHROPIC_MODEL
-              value: claude-sonnet-5-5
+              value: UPSTREAM_MODEL
             - name: ANTHROPIC_DEFAULT_HAIKU_MODEL
-              value: claude-sonnet-5-5
+              value: UPSTREAM_MODEL
+            - name: CLAUDE_CODE_MAX_CONTEXT_TOKENS
+              value: "MODEL_CONTEXT_TOKENS_VALUE"
           resources:
             requests:
               cpu: 250m

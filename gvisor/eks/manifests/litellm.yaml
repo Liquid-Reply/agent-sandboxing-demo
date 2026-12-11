@@ -6,7 +6,7 @@ metadata:
 data:
   config.yaml: |
     model_list:
-      - model_name: claude-sonnet-5-5
+      - model_name: UPSTREAM_MODEL
         litellm_params:
           model: UPSTREAM_MODEL
           api_base: os.environ/UPSTREAM_API_BASE

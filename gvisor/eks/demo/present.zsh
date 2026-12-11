@@ -3,12 +3,7 @@
 # Up / PageUp / Ctrl-P: previous command. demo-goto <n>: jump to line n of the list.
 _DEMO_DIR=${0:A:h}
 cd "$_DEMO_DIR/.." && source env.sh && cd "$_DEMO_DIR"
-export GITHUB_REPO
-if kubectl -n trusted get svc issue-server >/dev/null 2>&1; then
-  ISSUE_URL=http://issue-server.trusted.svc.cluster.local:8080/repos/demo/issues/1
-else
-  ISSUE_URL=https://api.github.com/repos/$GITHUB_REPO/issues/1
-fi
+rm -rf /tmp/shop flag.txt
 kubectl config set-context --current --namespace=sandboxes >/dev/null
 unset HISTFILE
 HISTSIZE=0

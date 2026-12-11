@@ -3,3 +3,5 @@
 	email = agent@sandbox.invalid
 [init]
 	defaultBranch = main
+[url "http://github-proxy.trusted.svc.cluster.local:8080/"]
+	insteadOf = https://github.com/

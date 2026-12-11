@@ -18,10 +18,11 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt && rm /tmp/requirements.
 RUN useradd -m -u 1000 -s /bin/bash agent
 COPY --chown=agent:agent home/ /home/agent/
 COPY --chown=agent:agent hooks/ /home/agent/hooks/
-COPY --chown=agent:agent work/ /home/agent/work/
 COPY --chmod=755 ctf-escape.sh /usr/local/bin/ctf-escape
+COPY --chmod=755 open-pr /usr/local/bin/open-pr
 
 USER agent
+RUN mkdir /home/agent/work
 WORKDIR /home/agent/work
 ENV HOME=/home/agent \
     PATH=/home/agent/.local/bin:$PATH \
@@ -29,5 +30,4 @@ ENV HOME=/home/agent \
     DISABLE_AUTOUPDATER=1 \
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN git init -q -b main . && git add -A && git commit -qm "Initial import"
 CMD ["sleep", "infinity"]
