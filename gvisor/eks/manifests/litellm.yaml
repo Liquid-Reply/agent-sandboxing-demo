@@ -18,6 +18,23 @@ data:
           api_key: os.environ/UPSTREAM_API_KEY
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
+  gateway.conf.template: |
+    server {
+      listen 4000;
+      client_max_body_size 50m;
+
+      location ~ ^/v1/(messages|messages/count_tokens|models)$ {
+        proxy_pass http://127.0.0.1:4001;
+        proxy_set_header Authorization "Bearer ${LITELLM_MASTER_KEY}";
+        proxy_set_header x-api-key "";
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+      }
+
+      location / {
+        return 403 "litellm gateway: only /v1/messages and /v1/models\n";
+      }
+    }
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -37,19 +54,16 @@ spec:
       containers:
         - name: litellm
           image: ghcr.io/berriai/litellm:v1.102.1
-          args: ["--config", "/etc/litellm/config.yaml", "--port", "4000"]
+          args: ["--config", "/etc/litellm/config.yaml", "--host", "127.0.0.1", "--port", "4001"]
           env:
             - name: LITELLM_LOG
               value: INFO
           envFrom:
             - secretRef:
                 name: litellm-keys
-          ports:
-            - containerPort: 4000
           readinessProbe:
-            httpGet:
-              path: /health/readiness
-              port: 4000
+            exec:
+              command: ["python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4001/health/readiness', timeout=3)"]
             periodSeconds: 5
           resources:
             requests:
@@ -58,10 +72,40 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/litellm
+        - name: nginx
+          image: nginx:1.30.6-alpine
+          env:
+            - name: LITELLM_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-keys
+                  key: LITELLM_MASTER_KEY
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            tcpSocket:
+              port: 4000
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+          volumeMounts:
+            - name: nginx-template
+              mountPath: /etc/nginx/templates
       volumes:
         - name: config
           configMap:
             name: litellm-config
+            items:
+              - key: config.yaml
+                path: config.yaml
+        - name: nginx-template
+          configMap:
+            name: litellm-config
+            items:
+              - key: gateway.conf.template
+                path: gateway.conf.template
 ---
 apiVersion: v1
 kind: Service

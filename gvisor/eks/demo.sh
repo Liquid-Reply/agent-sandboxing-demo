@@ -38,10 +38,12 @@ case "${1:-}" in
   dashboard)
     if command -v ttyd >/dev/null; then
       export TERMINAL_PORT="${TERMINAL_PORT:-7681}"
-      ZDOTDIR="$PWD/demo/zdot" ttyd -W -i 127.0.0.1 -p "$TERMINAL_PORT" -t fontSize=18 zsh -i >/dev/null 2>&1 &
-      trap 'kill $! 2>/dev/null' EXIT
+      ZDOTDIR="$PWD/demo/zdot" ttyd -W -i 127.0.0.1 -p "$TERMINAL_PORT" -t fontSize=18 \
+        tmux -L sandbox-demo -f /dev/null new-session -A -s demo zsh -i \; set status off \; set mouse on >/dev/null 2>&1 &
+      TTYD_PID=$!
+      trap 'kill $TTYD_PID 2>/dev/null; tmux -L sandbox-demo kill-server 2>/dev/null' EXIT
     else
-      echo "ttyd not installed (brew install ttyd): dashboard without the terminal. Use your own terminal: source demo/present.zsh"
+      echo "ttyd not installed (brew install ttyd): dashboard without the terminal. Use your own terminal: tmux, then source demo/present.zsh"
     fi
     (sleep 2; open "http://localhost:${DASHBOARD_PORT:-8000}" 2>/dev/null || true) &
     python3 demo/dashboard.py

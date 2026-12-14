@@ -13,7 +13,6 @@
   body.withterm { display:grid; grid-template-columns:46% 1fr; gap:24px; height:100vh; padding:16px; overflow:hidden; }
   body.withterm #term { display:block; }
   body.withterm #root { overflow:auto; padding:8px 8px 8px 0; }
-  body.withterm .flagcard { left:calc(46% + 16px); }
   @keyframes pulse { to { opacity:.35; } }
   .act { color:var(--dim); font-size:17px; letter-spacing:.12em; text-transform:uppercase; margin-bottom:20px; }
   .cap { font-size:14px; letter-spacing:.12em; text-transform:uppercase; color:var(--dim); margin:0 0 10px; }
@@ -59,8 +58,6 @@
   .arrow.on { color:var(--red); } .arrow.stop { color:var(--green); }
   .result { margin-top:12px; font-size:30px; font-weight:800; }
   .result.lost { color:var(--red); } .result.held { color:var(--green); }
-  .flagcard { position:fixed; inset:0; background:rgba(13,17,23,.94); display:grid; place-items:center; text-align:center; cursor:pointer; }
-  .bigflag { font:800 44px/1.2 -apple-system, 'Segoe UI', sans-serif; color:var(--red); max-width:900px; }
   .path { display:flex; align-items:center; gap:6px; padding:6px 24px 12px; font-size:15px; }
   .hop { border:2px solid var(--line); border-radius:10px; padding:6px 10px; color:var(--dim); text-align:center; }
   .hop small { display:block; font-size:12px; }
@@ -78,7 +75,6 @@ const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;"
 const base = p => String(p || "").split("/").pop();
 const short = n => String(n || "").replace(/^coding-agent-/, "");
 let FLAG = null;
-let flagDismissed = null;
 
 const evs = c => c.events || [];
 const tools = c => evs(c).filter(e => e.tool);
@@ -143,7 +139,6 @@ function requestPath(s, c) {
   const hop = (on, cls, name, sub) => `<div class="hop ${on ? cls : ""}">${name}<small>${sub}</small></div>`;
   const to = on => `<span class="to ${on ? "on" : ""}">→</span>`;
   return `<div class="path">${hop(prompted, "on", "your terminal", "kubectl exec")}${to(prompted)}
-    ${hop(prompted, "on", "kube-apiserver", "RBAC")}${to(prompted)}${hop(prompted, "on", "kubelet", "node")}${to(prompted)}
     ${hop(prompted, "on", "Claude Code", "gVisor sandbox")}${to(working)}
     ${hop(working, "llm", "trusted/litellm", "holds the model key")}${to(working)}${hop(working, "llm", esc(s.model || "model"), "upstream")}
     <span class="to">·</span>${hop(git, "llm", "trusted/github-proxy", "holds the GitHub token")}${to(git)}${hop(git, "llm", "GitHub", "agent/* branches")}</div>`;
@@ -227,12 +222,7 @@ function act2(s) {
 function render(s) {
   const claims = Object.values(s.claims);
   const ctf = claims.some(c => c.pool.startsWith("ctf-"));
-  let html = ctf ? act2(s) : act1(s, claims.find(c => c.pool === "coding-agent"));
-  if (s.flag && flagDismissed !== s.flag) {
-    html += `<div class="flagcard" onclick="flagDismissed = '${s.flag}'; refresh()"><div><p class="cap">/usr/local/flag.txt · read as root on the node</p>
-      <div class="bigflag">${esc(s.flag)}</div>
-      <p style="color:var(--dim);font-size:22px">The runc sandbox handed it over. The gVisor sandbox never saw the disk.</p></div></div>`;
-  }
+  const html = ctf ? act2(s) : act1(s, claims.find(c => c.pool === "coding-agent"));
   document.getElementById("root").innerHTML = html;
 }
 

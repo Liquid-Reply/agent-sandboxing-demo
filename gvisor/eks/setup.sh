@@ -61,8 +61,7 @@ kubectl -n trusted create secret generic litellm-keys --dry-run=client -o yaml \
   --from-literal=UPSTREAM_API_BASE="$UPSTREAM_API_BASE" \
   --from-literal=UPSTREAM_API_KEY="$UPSTREAM_API_KEY" \
   --from-literal=LITELLM_MASTER_KEY="$MASTER_KEY" | kubectl apply -f - >/dev/null
-kubectl -n sandboxes create secret generic sandbox-model-key --dry-run=client -o yaml \
-  --from-literal=key="$MASTER_KEY" | kubectl apply -f - >/dev/null
+kubectl -n sandboxes delete secret sandbox-model-key --ignore-not-found >/dev/null
 
 step "Trusted side: LiteLLM"
 render manifests/litellm.yaml | kubectl apply -f -

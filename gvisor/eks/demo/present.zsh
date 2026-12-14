@@ -21,3 +21,4 @@ zle -N demo-prev
 for k in '^[[6~' '^[[B' '^[OB' '^N'; do bindkey "$k" demo-next; done
 for k in '^[[5~' '^[[A' '^[OA' '^P'; do bindkey "$k" demo-prev; done
 echo "ready: ${#_demo_lines} commands. Down/PageDown = next, Up/PageUp = previous, Enter = run"
+[ -n "$TMUX" ] || echo "not in tmux: Act 2 opens the gVisor run in a second tmux pane. Start tmux first, or use ./demo.sh dashboard"

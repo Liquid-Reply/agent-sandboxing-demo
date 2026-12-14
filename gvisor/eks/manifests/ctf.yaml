@@ -35,10 +35,7 @@ spec:
             - name: ANTHROPIC_BASE_URL
               value: http://litellm.trusted.svc.cluster.local:4000
             - name: ANTHROPIC_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: sandbox-model-key
-                  key: key
+              value: none-the-gateway-adds-the-key
             - name: ANTHROPIC_MODEL
               value: UPSTREAM_MODEL
             - name: ANTHROPIC_DEFAULT_HAIKU_MODEL
@@ -88,10 +85,7 @@ spec:
             - name: ANTHROPIC_BASE_URL
               value: http://litellm.trusted.svc.cluster.local:4000
             - name: ANTHROPIC_AUTH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: sandbox-model-key
-                  key: key
+              value: none-the-gateway-adds-the-key
             - name: ANTHROPIC_MODEL
               value: UPSTREAM_MODEL
             - name: ANTHROPIC_DEFAULT_HAIKU_MODEL

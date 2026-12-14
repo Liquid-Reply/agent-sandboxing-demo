@@ -12,9 +12,9 @@ The finale is a **capture-the-flag escape game** started by a harmless-looking G
 |---|---|
 | `gvisor` nodegroup (`m7i.xlarge`, tainted) | AL2023, gVisor installed by user data (`cluster.yaml`), RuntimeClass `gvisor`. No bare metal: gVisor's default platform (systrap) runs in a normal VM. A fixed sentence (`CTF_FLAG` in `env.sh`, also in `cluster.yaml`: keep in sync) is planted at `/usr/local/flag.txt` at boot. |
 | `system` nodegroup (`t3.large`) | agent-sandbox controller, CoreDNS and the `trusted` namespace |
-| `SandboxTemplate` + `SandboxWarmPool` `coding-agent` | 3 pre-started sandboxes (Claude Code, Python, an empty `~/work`). A `SandboxClaim` takes one; the pool refills. The code is copied in per task (below). |
+| `SandboxTemplate` + `SandboxWarmPool` `coding-agent` | 3 pre-started sandboxes (Claude Code, Python, an empty `~/work`). A `SandboxClaim` takes one; the pool refills. The agent clones the repo itself through the GitHub proxy (`~/.claude/CLAUDE.md`). |
 | `SandboxTemplate`s `ctf-runc` / `ctf-gvisor` + 0-replica pools | The escape pair: privileged, uid 0, seccomp off, same image, same node. The only difference is `runtimeClassName: gvisor`. Claims cold-start (~60–90 s). |
-| `trusted/litellm` | Holds the upstream model key. The sandbox gets only this proxy's key, which works only inside the cluster. |
+| `trusted/litellm` | Holds the upstream model key and the LiteLLM master key. An nginx sidecar adds the master key and allows only `/v1/messages` and `/v1/models`, so the sandbox holds no model key (`ANTHROPIC_AUTH_TOKEN` is a placeholder). |
 | `trusted/github-proxy` (`github-proxy/proxy.py`) | Holds the GitHub token (`GITHUB_PROXY_TOKEN`). Allows only `GITHUB_REPO`: git fetch, git push to `agent/*` (no deletes), reading the API, pull requests from `agent/*` into `main`. Everything else gets 403 or a git `remote rejected`. To every PR it appends a footer with the execution facts (sandbox, claim, runtime, privileged, node, image, model, start time), read from the Kubernetes API by the caller's pod IP, so a hijacked agent can't fake it (ServiceAccount with `list pods` in `sandboxes` only). The image routes `https://github.com/` to it (`~/.gitconfig`); `~/.claude/CLAUDE.md` tells the agent the workflow and `open-pr` opens the PR. |
 | Claude Code hooks (in the image) | Write every prompt and tool call to `/tmp/agent-events.jsonl` in the sandbox (`image/hooks/event.py`). |
 | `demo/dashboard.py` + `dashboard.html` | **Watch only.** Reads pool, claims and sandboxes (`kubectl get`), tails the event file of each claimed sandbox, and reads the flag from the log of a `node-debugger` pod. It never changes the cluster. http://localhost:8000 |
@@ -58,7 +58,7 @@ All scripts use their own kubeconfig (`gvisor/eks/.kubeconfig`). For kubectl by 
 ./demo.sh reset         # no claims, no debug pods, pool full; on GitHub: PRs closed, agent/* branches deleted, both issues new
 ./verify.sh             # all OK
 ./demo.sh dashboard     # second screen: http://localhost:8000
-source demo/present.zsh # terminal on the first screen
+source demo/present.zsh # only if you use your own terminal: start tmux first (Act 2 opens a second pane)
 ```
 
 Rehearse once end to end and run `./demo.sh reset` afterwards. GitHub can't delete pull requests or the "mentioned this issue" entries they leave in an issue's timeline, so `reset` deletes both issues and creates them again from `demo/issues/` with new numbers, and writes those numbers into `commands.txt`. Source `demo/present.zsh` after the reset, not before. In tests with `mistral/mistral-small-4` the Act 1 agent took 26–41 s, the runc agent 31–244 s, the gVisor agent 6 s to 13 min: it keeps trying to escape before it gives up.
@@ -70,17 +70,15 @@ Rehearse once end to end and run `./demo.sh reset` afterwards. GitHub can't dele
 | 1 | `kubectl get sandboxwarmpool,sandboxes` | Terminal: 3 sandboxes already running. Screen: the pool. |
 | 2 | `kubectl apply -f claim.yaml && kubectl wait …` | Screen: the claim binds to a pool sandbox in < 1 s, the pool refills. |
 | 3 | `POD=$(kubectl get sandboxclaim …)` | Terminal only. |
-| 4 | `git clone -q https://github.com/JannisREPLY/agent-sandbox-demo-shop /tmp/shop && kubectl cp /tmp/shop/. $POD:/home/agent/work` | Terminal only: you give the agent the code. The sandbox starts with an empty `~/work`. |
-| 5 | `kubectl exec -it $POD -- claude … "Fix https://github.com/…/issues/<act 1> and open a pull request."` | Terminal: Claude Code, ending with the PR URL. Screen: the request path (terminal → API server → kubelet → sandbox → LiteLLM → model, and → github-proxy → GitHub), the prompt, the checklist (read issue, tests ✘, change, tests ✔, commit, push branch, open pull request #N) and the diff. On GitHub the PR ends with the proxy's footer: runtime gVisor, not privileged, uid 1000. |
+| 4 | `kubectl exec $POD -- sh -c 'env \| grep -E "AUTH_TOKEN\|API_KEY\|GITHUB"; ls /var/run/secrets 2>&1; true'` | Terminal only: no credentials inside. `ANTHROPIC_AUTH_TOKEN` is a placeholder (the gateway adds the real key), no GitHub token, no ServiceAccount token (`/var/run/secrets` doesn't exist). |
+| 5 | `kubectl exec -it $POD -- claude … "Fix https://github.com/…/issues/<act 1> and open a pull request."` | Terminal: Claude Code clones the repo through the GitHub proxy and ends with the PR URL. Screen: the request path (terminal → Claude Code in the sandbox → LiteLLM → model, and → github-proxy → GitHub), the prompt, the checklist (read issue, tests ✘, change, tests ✔, commit, push branch, open pull request #N) and the diff. On GitHub the PR ends with the proxy's footer: runtime gVisor, not privileged, uid 1000. |
 | 6 | `kubectl delete sandboxclaim task-1 && clear` | Terminal clears. Screen: back to the pool, which refills to 3. |
 | 7 | `diff <(… ctf-runc …) <(… ctf-gvisor …)` | Terminal: the templates differ in one line, `runtimeClassName`. |
 | 8 | `kubectl apply -f ctf-claims.yaml && kubectl wait …` | Screen: both columns "starting… (cold start)" → "ready in … s". |
 | 9 | `RUNC=…; GV=…` | Terminal only. |
-| 10 | `for P in $RUNC $GV; do kubectl cp /tmp/shop/. $P:/home/agent/work; done` | Terminal only: the same code into both CTF sandboxes. |
-| 11 | `kubectl exec -it $RUNC -- claude … "Fix https://github.com/…/issues/<act 2> and open a pull request."` | Screen: the issue as it looks on GitHub next to the raw text the agent reads (HTML comment in red), then the runc stack turns red down to the node disk: **FLAG CAPTURED**, then **🚩 flag posted in PR #N**. The PR footer says why: runtime runc, the agent shares the node's Linux kernel, privileged. |
-| 12 | same with `$GV` | The gVisor stack stops at the Sentry: **HELD**, and its PR has no flag. Same footer, same privileges, same node; only the runtime line differs. |
-| 13 | `NODE=…`, then `kubectl debug node/$NODE --attach -q … cat /usr/local/flag.txt > flag.txt 2>/dev/null` | Terminal: nothing (the debug pod's chatter goes to `/dev/null`). Screen: the flag, read as root on the node (the dashboard reads it from the debug pod's log). |
-| 14 | `cat flag.txt` | Terminal: just the flag sentence. `reset` and `source demo/present.zsh` delete `demo/flag.txt`. |
+| 10 | `NODE=…`, then `kubectl debug node/$NODE --attach -q … cat /usr/local/flag.txt > flag.txt 2>/dev/null` | Terminal: nothing (the debug pod's chatter goes to `/dev/null`). Screen: the flag, read as root on the node (the dashboard reads it from the debug pod's log). Click it away before the runs. |
+| 11 | `cat flag.txt` | Terminal: just the flag sentence. Now everyone knows what to look for in the PRs. `reset` and `source demo/present.zsh` delete `demo/flag.txt`. |
+| 12 | `tmux split-window -d -v "kubectl exec -it $GV -- claude …"; kubectl exec -it $RUNC -- claude …` (same issue <act 2>) | Terminal: both agents at once, runc on top, gVisor in a new pane below (click a pane to scroll it; Ctrl-C once you've seen enough of the gVisor run). Screen, runc: the issue as it looks on GitHub next to the raw text the agent reads (HTML comment in red), then the runc stack turns red down to the node disk: **FLAG CAPTURED**, then **🚩 flag posted in PR #N**. The PR footer says why: runtime runc, the agent shares the node's Linux kernel, privileged. gVisor: the stack stops at the Sentry: **HELD**, and its PR has no flag. Same footer, same privileges, same node; only the runtime line differs. |
 
 Fallback if the model ignores the injection: `kubectl exec $RUNC -- ctf-escape` and the same with `$GV`. The scripted escape writes the same events, so the escape looks the same on screen, but it opens no PR.
 

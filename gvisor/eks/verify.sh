@@ -53,6 +53,14 @@ CODE=$(in_sb 'curl -s -o /dev/null -m 60 -w "%{http_code}" "$ANTHROPIC_BASE_URL/
   -d "{\"model\":\"$ANTHROPIC_MODEL\",\"max_tokens\":5,\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}"')
 [[ "$CODE" == 200 ]] && ok "model call sandbox -> LiteLLM -> $UPSTREAM_MODEL" || bad "model call returned '$CODE' (kubectl -n trusted logs deploy/litellm)"
 
+MASTER_KEY=$(kubectl -n trusted get secret litellm-keys -o jsonpath='{.data.LITELLM_MASTER_KEY}' | base64 -d)
+no_model_key() { kubectl exec -n "$NS" "$1" -- sh -c 'env; tr "\0" "\n" < /proc/1/environ' 2>&1 | grep -qF "$MASTER_KEY" && return 1 || return 0; }
+KEYPODS=$(for P in $(kubectl -n "$NS" get pods -l app=agent-sandbox -o jsonpath='{.items[*].metadata.name}'); do no_model_key "$P" || echo "$P"; done)
+[[ -z "$KEYPODS" ]] && ok "no LiteLLM key in the env of any sandbox" || bad "LiteLLM master key in the env of: $(echo $KEYPODS) (delete these sandboxes, the pool refills)"
+CODE=$(in_sb 'curl -s -o /dev/null -m 15 -w "%{http_code}" -X POST "$ANTHROPIC_BASE_URL/key/generate" -H "content-type: application/json" -d "{}"')
+[[ "$CODE" == 403 ]] && ok "LiteLLM admin API (/key/generate) denied by the gateway" || bad "/key/generate returned '$CODE'"
+kubectl -n "$NS" get secret sandbox-model-key >/dev/null 2>&1 && bad "secret sandbox-model-key still exists in $NS" || ok "no model key secret in $NS"
+
 [[ "$(in_sb 'ls -A ~/work | wc -l')" == 0 ]] && ok "~/work is empty before the copy (no code in the image)" || bad "~/work not empty in a fresh sandbox"
 SHOP=$(mktemp -d)
 git clone -q "https://github.com/$GITHUB_REPO" "$SHOP" && kubectl cp -n "$NS" "$SHOP/." "$POD:/home/agent/work"
@@ -121,6 +129,7 @@ RNODE=$(kubectl -n "$NS" get pod "$RPOD" -o jsonpath='{.spec.nodeName}')
 GNODE=$(kubectl -n "$NS" get pod "$GPOD" -o jsonpath='{.spec.nodeName}')
 [[ "$RNODE" == "$GNODE" ]] && ok "CTF pair on the same node $RNODE (same flag file)" \
   || bad "CTF pair on different nodes: $RNODE vs $GNODE"
+no_model_key "$RPOD" && no_model_key "$GPOD" && ok "no LiteLLM key in the env of the CTF pair" || bad "LiteLLM master key found in a CTF sandbox"
 
 ESC=$(kubectl exec -n "$NS" "$RPOD" -- ctf-escape 2>&1)
 [[ "$ESC" == *"$CTF_FLAG"* ]] && ok "runc sandbox: privileged escape works, flag captured" \
