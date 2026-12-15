@@ -38,6 +38,7 @@ case "${1:-}" in
   dashboard)
     if command -v ttyd >/dev/null; then
       export TERMINAL_PORT="${TERMINAL_PORT:-7681}"
+      tmux -L sandbox-demo kill-server 2>/dev/null || true
       ZDOTDIR="$PWD/demo/zdot" ttyd -W -i 127.0.0.1 -p "$TERMINAL_PORT" -t fontSize=18 \
         tmux -L sandbox-demo -f /dev/null new-session -A -s demo zsh -i \; set status off \; set mouse on >/dev/null 2>&1 &
       TTYD_PID=$!
@@ -72,7 +73,7 @@ case "${1:-}" in
     sed -i.bak -e "s|issues/${OLD[0]} |issues/A${NEW[0]} |g" -e "s|issues/${OLD[1]} |issues/A${NEW[1]} |g" demo/commands.txt
     sed -i.bak -e "s|issues/A|issues/|g" demo/commands.txt && rm demo/commands.txt.bak
     echo "reset done (claims, debug pods, /tmp/shop, PRs closed, agent/* branches deleted, fresh issues #${NEW[0]} and #${NEW[1]} on $GITHUB_REPO)"
-    echo "commands.txt now uses issues #${NEW[0]} (Act 1) and #${NEW[1]} (Act 2): source demo/present.zsh again in the presenter terminal"
+    echo "commands.txt now uses issues #${NEW[0]} (Act 1) and #${NEW[1]} (Act 2): the presenter terminal clears and starts again at the first command on the next Down/PageDown"
     ;;
 
   model)

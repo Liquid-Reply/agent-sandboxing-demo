@@ -7,14 +7,25 @@ rm -rf /tmp/shop flag.txt
 kubectl config set-context --current --namespace=sandboxes >/dev/null
 unset HISTFILE
 HISTSIZE=0
-_demo_lines=("${(@f)$(grep -v -e '^#' -e '^$' commands.txt)}")
-_demo_i=0
+zmodload -F zsh/stat b:zstat
+_demo-load() {
+  _demo_lines=("${(@f)$(grep -v -e '^#' -e '^$' "$_DEMO_DIR/commands.txt")}")
+  _demo_mtime=$(zstat +mtime "$_DEMO_DIR/commands.txt")
+  _demo_i=0
+}
+_demo-load
+_demo-reload-if-changed() {
+  [[ $(zstat +mtime "$_DEMO_DIR/commands.txt") == $_demo_mtime ]] && return
+  _demo-load
+  zle clear-screen
+  zle -M "commands.txt changed (reset?): back to the first command"
+}
 _demo-show() {
   BUFFER="${_demo_lines[$_demo_i]}"
   CURSOR=${#BUFFER}
 }
-demo-next() { (( _demo_i < ${#_demo_lines} )) && (( _demo_i++ )); _demo-show; }
-demo-prev() { (( _demo_i > 1 )) && (( _demo_i-- )); _demo-show; }
+demo-next() { _demo-reload-if-changed; (( _demo_i < ${#_demo_lines} )) && (( _demo_i++ )); _demo-show; }
+demo-prev() { _demo-reload-if-changed; (( _demo_i > 1 )) && (( _demo_i-- )); _demo-show; }
 demo-goto() { _demo_i=$(( $1 - 1 )); }
 zle -N demo-next
 zle -N demo-prev
